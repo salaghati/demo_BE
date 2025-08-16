@@ -1,0 +1,167 @@
+### E-Commerce API Testing
+### Dùng với VS Code REST Client extension hoặc IntelliJ HTTP Client
+
+@baseUrl = http://localhost:8080
+@productService = http://localhost:5001
+@orderService = http://localhost:5002
+@notificationService = http://localhost:5003
+
+### ===== PRODUCT TESTS =====
+
+### 1. Lấy tất cả sản phẩm
+GET {{baseUrl}}/api/products
+Accept: application/json
+
+### 2. Tìm sản phẩm theo từ khóa
+GET {{baseUrl}}/api/products?search=iPhone
+Accept: application/json
+
+### 3. Lấy sản phẩm theo danh mục
+GET {{baseUrl}}/api/products?category=Electronics
+Accept: application/json
+
+### 4. Lấy sản phẩm theo ID
+GET {{baseUrl}}/api/products/1
+Accept: application/json
+
+### 5. Tạo sản phẩm mới
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{
+  "name": "iPad Pro 2024",
+  "description": "Máy tính bảng cao cấp với chip M4",
+  "price": 1199.99,
+  "stockQuantity": 25,
+  "category": "Electronics",
+  "imageUrl": "/images/ipad-pro.jpg"
+}
+
+### 6. Cập nhật sản phẩm
+PUT {{baseUrl}}/api/products/1
+Content-Type: application/json
+
+{
+  "name": "iPhone 15 Pro Max",
+  "description": "iPhone mới nhất với camera tuyệt vời",
+  "price": 1299.99,
+  "stockQuantity": 15
+}
+
+### 7. Xóa sản phẩm
+DELETE {{baseUrl}}/api/products/1
+
+### 8. Lấy danh mục sản phẩm
+GET {{baseUrl}}/api/products/categories
+Accept: application/json
+
+### ===== ORDER TESTS =====
+
+### 1. Lấy tất cả đơn hàng
+GET {{baseUrl}}/api/orders
+Accept: application/json
+
+### 2. Lấy đơn hàng theo customer
+GET {{baseUrl}}/api/orders?customerId=1
+Accept: application/json
+
+### 3. Lấy đơn hàng theo ID
+GET {{baseUrl}}/api/orders/1
+Accept: application/json
+
+### 4. Tạo đơn hàng mới
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": 1,
+  "shippingAddress": "456 Nguyễn Thị Minh Khai, Q3, TP.HCM",
+  "orderItems": [
+    {
+      "productId": 2,
+      "quantity": 1
+    },
+    {
+      "productId": 3,
+      "quantity": 2
+    }
+  ]
+}
+
+### 5. Cập nhật trạng thái đơn hàng
+PUT {{baseUrl}}/api/orders/1/status
+Content-Type: application/json
+
+"Processing"
+
+### 6. Cập nhật trạng thái thành Shipped
+PUT {{baseUrl}}/api/orders/1/status
+Content-Type: application/json
+
+"Shipped"
+
+### 7. Cập nhật trạng thái thành Delivered
+PUT {{baseUrl}}/api/orders/1/status
+Content-Type: application/json
+
+"Delivered"
+
+### ===== DIRECT SERVICE TESTS =====
+### Test trực tiếp từng service (không qua API Gateway)
+
+### Product Service Direct
+GET {{productService}}/api/products
+Accept: application/json
+
+### Order Service Direct
+GET {{orderService}}/api/orders
+Accept: application/json
+
+### Notification Service Health Check
+GET {{notificationService}}/health
+Accept: application/json
+
+### ===== ERROR TESTS =====
+
+### Test với ID không tồn tại
+GET {{baseUrl}}/api/products/9999
+Accept: application/json
+
+### Test tạo sản phẩm với dữ liệu không hợp lệ
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{
+  "name": "",
+  "price": -100
+}
+
+### Test tạo đơn hàng với sản phẩm không tồn tại
+POST {{baseUrl}}/api/orders
+Content-Type: application/json
+
+{
+  "customerId": 1,
+  "shippingAddress": "Test Address",
+  "orderItems": [
+    {
+      "productId": 9999,
+      "quantity": 1
+    }
+  ]
+}
+
+### ===== PERFORMANCE TESTS =====
+
+### Tạo nhiều sản phẩm (chạy nhiều lần)
+POST {{baseUrl}}/api/products
+Content-Type: application/json
+
+{
+  "name": "Test Product {{$randomInt}}",
+  "description": "Sản phẩm test tự động",
+  "price": {{$randomInt 10 1000}}.99,
+  "stockQuantity": {{$randomInt 1 100}},
+  "category": "Test",
+  "imageUrl": "/images/test.jpg"
+}

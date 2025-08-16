@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>E-Commerce Test Frontend</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        .section {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .product-card {
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 8px;
+            background: #f9f9f9;
+        }
+        .product-card h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        .product-price {
+            font-weight: bold;
+            color: #e74c3c;
+            font-size: 18px;
+        }
+        .product-stock {
+            color: #27ae60;
+            font-size: 14px;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-top: 10px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        button.danger {
+            background: #e74c3c;
+        }
+        button.danger:hover {
+            background: #c0392b;
+        }
+        input, textarea, select {
+            width: 100%;
+            padding: 8px;
+            margin: 5px 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .notifications {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 300px;
+            z-index: 1000;
+        }
+        .notification {
+            background: #2ecc71;
+            color: white;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .notification.error {
+            background: #e74c3c;
+        }
+        .notification.warning {
+            background: #f39c12;
+        }
+        .orders-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .order-card {
+            border: 1px solid #ddd;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            background: #f9f9f9;
+        }
+        .order-items {
+            margin-top: 10px;
+        }
+        .order-item {
+            background: white;
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .status.pending { background: #f39c12; color: white; }
+        .status.processing { background: #3498db; color: white; }
+        .status.shipped { background: #2ecc71; color: white; }
+        .status.delivered { background: #27ae60; color: white; }
+        .status.cancelled { background: #e74c3c; color: white; }
+        .connection-status {
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .connected {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .disconnected {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+    </style>
+</head>
+<body>
+    <h1>🛒 E-Commerce Test Frontend</h1>
+    
+    <div class="connection-status" id="connectionStatus">
+        <span id="wsStatus">🔴 WebSocket: Đang kết nối...</span>
+    </div>
+
+    <div class="container">
+        <!-- Products Section -->
+        <div class="section">
+            <h2>📦 Quản lý Sản phẩm</h2>
+            
+            <div class="form-group">
+                <label>Tìm kiếm sản phẩm:</label>
+                <input type="text" id="searchInput" placeholder="Nhập tên sản phẩm...">
+                <button onclick="searchProducts()">🔍 Tìm kiếm</button>
+                <button onclick="loadProducts()">📋 Tất cả</button>
+            </div>
+
+            <h3>Thêm sản phẩm mới</h3>
+            <form id="productForm">
+                <div class="form-group">
+                    <label>Tên sản phẩm:</label>
+                    <input type="text" id="productName" required>
+                </div>
+                <div class="form-group">
+                    <label>Mô tả:</label>
+                    <textarea id="productDescription" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label>Giá:</label>
+                    <input type="number" id="productPrice" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Số lượng:</label>
+                    <input type="number" id="productStock" required>
+                </div>
+                <div class="form-group">
+                    <label>Danh mục:</label>
+                    <input type="text" id="productCategory" required>
+                </div>
+                <button type="submit">➕ Thêm sản phẩm</button>
+            </form>
+
+            <h3>Danh sách sản phẩm</h3>
+            <div id="productsList" class="products-grid">
+                <!-- Products will be loaded here -->
+            </div>
+        </div>
+
+        <!-- Orders Section -->
+        <div class="section">
+            <h2>📋 Quản lý Đơn hàng</h2>
+            
+            <h3>Tạo đơn hàng mới</h3>
+            <form id="orderForm">
+                <div class="form-group">
+                    <label>Customer ID:</label>
+                    <input type="number" id="customerId" value="1" required>
+                </div>
+                <div class="form-group">
+                    <label>Địa chỉ giao hàng:</label>
+                    <textarea id="shippingAddress" rows="2" required>123 Lê Lợi, Q1, TP.HCM</textarea>
+                </div>
+                <div class="form-group">
+                    <label>Sản phẩm (Product ID:Quantity):</label>
+                    <input type="text" id="orderItems" placeholder="1:2,3:1" required>
+                    <small>Ví dụ: 1:2,3:1 (Product ID 1 x 2, Product ID 3 x 1)</small>
+                </div>
+                <button type="submit">🛒 Tạo đơn hàng</button>
+            </form>
+
+            <h3>Danh sách đơn hàng</h3>
+            <button onclick="loadOrders()">🔄 Tải lại</button>
+            <div id="ordersList" class="orders-list">
+                <!-- Orders will be loaded here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifications -->
+    <div id="notifications" class="notifications"></div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080'; // API Gateway
+        const WS_URL = 'ws://localhost:8080/ws'; // WebSocket Mock Server
+        let ws = null;
+
+        // WebSocket connection
+        function connectWebSocket() {
+            try {
+                ws = new WebSocket(WS_URL);
+                
+                ws.onopen = function() {
+                    updateConnectionStatus(true);
+                    showNotification('WebSocket connected!', 'success');
+                };
+                
+                ws.onmessage = function(event) {
+                    const data = JSON.parse(event.data);
+                    showNotification(`🔔 ${data.Message || JSON.stringify(data)}`, 'info');
+                };
+                
+                ws.onclose = function() {
+                    updateConnectionStatus(false);
+                    showNotification('WebSocket disconnected', 'error');
+                    // Reconnect after 5 seconds
+                    setTimeout(connectWebSocket, 5000);
+                };
+                
+                ws.onerror = function(error) {
+                    console.error('WebSocket error:', error);
+                    updateConnectionStatus(false);
+                };
+            } catch (error) {
+                console.error('WebSocket connection failed:', error);
+                updateConnectionStatus(false);
+            }
+        }
+
+        function updateConnectionStatus(connected) {
+            const statusEl = document.getElementById('connectionStatus');
+            const wsStatusEl = document.getElementById('wsStatus');
+            
+            if (connected) {
+                statusEl.className = 'connection-status connected';
+                wsStatusEl.textContent = '🟢 WebSocket: Đã kết nối';
+            } else {
+                statusEl.className = 'connection-status disconnected';
+                wsStatusEl.textContent = '🔴 WebSocket: Mất kết nối';
+            }
+        }
+
+        // Notification system
+        function showNotification(message, type = 'success') {
+            const notification = document.createElement('div');
+            notification.className = `notification ${type}`;
+            notification.textContent = message;
+            
+            document.getElementById('notifications').appendChild(notification);
+            
+            setTimeout(() => {
+                notification.remove();
+            }, 5000);
+        }
+
+        // API calls
+        async function apiCall(url, options = {}) {
+            try {
+                const response = await fetch(API_BASE + url, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    },
+                    ...options
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                return await response.json();
+            } catch (error) {
+                showNotification(`API Error: ${error.message}`, 'error');
+                throw error;
+            }
+        }
+
+        // Products
+        async function loadProducts() {
+            try {
+                const products = await apiCall('/api/products');
+                displayProducts(products);
+            } catch (error) {
+                console.error('Failed to load products:', error);
+            }
+        }
+
+        async function searchProducts() {
+            const searchTerm = document.getElementById('searchInput').value;
+            if (!searchTerm.trim()) {
+                loadProducts();
+                return;
+            }
+
+            try {
+                const products = await apiCall(`/api/products?search=${encodeURIComponent(searchTerm)}`);
+                displayProducts(products);
+            } catch (error) {
+                console.error('Failed to search products:', error);
+            }
+        }
+
+        function displayProducts(products) {
+            const container = document.getElementById('productsList');
+            container.innerHTML = '';
+
+            products.forEach(product => {
+                const card = document.createElement('div');
+                card.className = 'product-card';
+                card.innerHTML = `
+                    <h4>${product.name}</h4>
+                    <p>${product.description}</p>
+                    <div class="product-price">$${product.price}</div>
+                    <div class="product-stock">Kho: ${product.stockQuantity}</div>
+                    <div><strong>Danh mục:</strong> ${product.category}</div>
+                    <button onclick="deleteProduct(${product.id})" class="danger">🗑️ Xóa</button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function deleteProduct(id) {
+            if (!confirm('Bạn có chắc muốn xóa sản phẩm này?')) return;
+
+            try {
+                await apiCall(`/api/products/${id}`, { method: 'DELETE' });
+                showNotification('Đã xóa sản phẩm!');
+                loadProducts();
+            } catch (error) {
+                console.error('Failed to delete product:', error);
+            }
+        }
+
+        // Orders
+        async function loadOrders() {
+            try {
+                const orders = await apiCall('/api/orders');
+                displayOrders(orders);
+            } catch (error) {
+                console.error('Failed to load orders:', error);
+            }
+        }
+
+        function displayOrders(orders) {
+            const container = document.getElementById('ordersList');
+            container.innerHTML = '';
+
+            orders.forEach(order => {
+                const card = document.createElement('div');
+                card.className = 'order-card';
+                card.innerHTML = `
+                    <div>
+                        <strong>Đơn hàng #${order.id}</strong>
+                        <span class="status ${order.status.toLowerCase()}">${order.status}</span>
+                    </div>
+                    <div><strong>Khách hàng:</strong> ${order.customerId}</div>
+                    <div><strong>Ngày:</strong> ${new Date(order.orderDate).toLocaleDateString('vi-VN')}</div>
+                    <div><strong>Tổng tiền:</strong> $${order.totalAmount}</div>
+                    <div><strong>Địa chỉ:</strong> ${order.shippingAddress}</div>
+                    <div class="order-items">
+                        <strong>Sản phẩm:</strong>
+                        ${order.orderItems.map(item => `
+                            <div class="order-item">
+                                ${item.productName} x${item.quantity} - $${item.totalPrice}
+                            </div>
+                        `).join('')}
+                    </div>
+                    <button onclick="updateOrderStatus(${order.id}, 'Processing')">⚡ Processing</button>
+                    <button onclick="updateOrderStatus(${order.id}, 'Shipped')">🚚 Shipped</button>
+                    <button onclick="updateOrderStatus(${order.id}, 'Delivered')">✅ Delivered</button>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function updateOrderStatus(orderId, status) {
+            try {
+                await apiCall(`/api/orders/${orderId}/status`, {
+                    method: 'PUT',
+                    body: JSON.stringify(status)
+                });
+                showNotification(`Đã cập nhật trạng thái đơn hàng #${orderId}`);
+                loadOrders();
+            } catch (error) {
+                console.error('Failed to update order status:', error);
+            }
+        }
+
+        // Form submissions
+        document.getElementById('productForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const productData = {
+                name: document.getElementById('productName').value,
+                description: document.getElementById('productDescription').value,
+                price: parseFloat(document.getElementById('productPrice').value),
+                stockQuantity: parseInt(document.getElementById('productStock').value),
+                category: document.getElementById('productCategory').value,
+                imageUrl: '/images/default.jpg'
+            };
+
+            try {
+                await apiCall('/api/products', {
+                    method: 'POST',
+                    body: JSON.stringify(productData)
+                });
+                
+                showNotification('Đã thêm sản phẩm thành công!');
+                document.getElementById('productForm').reset();
+                loadProducts();
+            } catch (error) {
+                console.error('Failed to create product:', error);
+            }
+        });
+
+        document.getElementById('orderForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const orderItemsStr = document.getElementById('orderItems').value;
+            const orderItems = orderItemsStr.split(',').map(item => {
+                const [productId, quantity] = item.split(':');
+                return {
+                    productId: parseInt(productId.trim()),
+                    quantity: parseInt(quantity.trim())
+                };
+            });
+
+            const orderData = {
+                customerId: parseInt(document.getElementById('customerId').value),
+                shippingAddress: document.getElementById('shippingAddress').value,
+                orderItems: orderItems
+            };
+
+            try {
+                await apiCall('/api/orders', {
+                    method: 'POST',
+                    body: JSON.stringify(orderData)
+                });
+                
+                showNotification('Đã tạo đơn hàng thành công!');
+                document.getElementById('orderForm').reset();
+                loadOrders();
+            } catch (error) {
+                console.error('Failed to create order:', error);
+            }
+        });
+
+        // Initialize
+        window.addEventListener('load', () => {
+            connectWebSocket();
+            loadProducts();
+            loadOrders();
+        });
+    </script>
+</body>
+</html>

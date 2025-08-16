@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Test - E-Commerce Notifications</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .status {
+            padding: 15px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .connected {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .disconnected {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .connecting {
+            background: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        .messages {
+            height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            padding: 15px;
+            background: #f9f9f9;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        .message {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 4px solid #3498db;
+            background: white;
+        }
+        .message.notification {
+            border-left-color: #2ecc71;
+        }
+        .message.alert {
+            border-left-color: #e74c3c;
+        }
+        .message.system {
+            border-left-color: #95a5a6;
+            font-style: italic;
+        }
+        .timestamp {
+            font-size: 12px;
+            color: #7f8c8d;
+            float: right;
+        }
+        .message-content {
+            margin-top: 5px;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .controls {
+            margin: 20px 0;
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        .stat-card {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 24px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+        .stat-label {
+            font-size: 14px;
+            color: #7f8c8d;
+        }
+        .test-actions {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+        }
+        .test-actions h3 {
+            margin-top: 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔌 WebSocket Test - Real-time Notifications</h1>
+        
+        <div id="connectionStatus" class="status connecting">
+            🟡 Đang kết nối...
+        </div>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="connectionCount">0</div>
+                <div class="stat-label">Số lần kết nối</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="messageCount">0</div>
+                <div class="stat-label">Tin nhắn nhận được</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="uptime">00:00</div>
+                <div class="stat-label">Thời gian kết nối</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="latency">-</div>
+                <div class="stat-label">Ping (ms)</div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <button id="connectBtn" onclick="connect()">🔌 Kết nối</button>
+            <button id="disconnectBtn" onclick="disconnect()" disabled>🔌 Ngắt kết nối</button>
+            <button onclick="clearMessages()">🗑️ Xóa tin nhắn</button>
+            <button onclick="testPing()">📡 Test Ping</button>
+        </div>
+
+        <div class="test-actions">
+            <h3>🧪 Trigger Test Notifications</h3>
+            <p>Sử dụng các nút này để tạo các sự kiện trigger notifications:</p>
+            
+            <button onclick="triggerOrderCreation()">📦 Tạo đơn hàng test</button>
+            <button onclick="triggerProductCreation()">🛍️ Tạo sản phẩm test</button>
+            <button onclick="triggerLowStockAlert()">⚠️ Test cảnh báo hết hàng</button>
+            <button onclick="triggerStatusUpdate()">🔄 Cập nhật trạng thái đơn hàng</button>
+        </div>
+
+        <h3>📨 Tin nhắn real-time:</h3>
+        <div id="messages" class="messages">
+            <div class="message system">
+                <div class="timestamp">Ready</div>
+                <div class="message-content">Sẵn sàng nhận notifications...</div>
+            </div>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <h3>📋 Hướng dẫn test:</h3>
+            <ol>
+                <li>Nhấn <strong>"Kết nối"</strong> để kết nối WebSocket</li>
+                <li>Mở <strong>simple-frontend.html</strong> trong tab khác</li>
+                <li>Tạo sản phẩm hoặc đơn hàng từ giao diện đó</li>
+                <li>Quan sát notifications xuất hiện real-time tại đây</li>
+                <li>Hoặc dùng các nút "Trigger Test" để tạo sự kiện ngay</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        const WS_URL = 'ws://localhost:8080/ws';
+        const API_BASE = 'http://localhost:8080';
+        let ws = null;
+        let connectionCount = 0;
+        let messageCount = 0;
+        let connectTime = null;
+        let uptimeInterval = null;
+        let pingInterval = null;
+
+        function connect() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                addSystemMessage('Đã kết nối rồi!');
+                return;
+            }
+
+            updateStatus('connecting', '🟡 Đang kết nối...');
+            
+            try {
+                ws = new WebSocket(WS_URL);
+                
+                ws.onopen = function() {
+                    connectionCount++;
+                    connectTime = new Date();
+                    updateConnectionCount();
+                    updateStatus('connected', '🟢 Đã kết nối thành công!');
+                    addSystemMessage('WebSocket connected successfully!');
+                    
+                    document.getElementById('connectBtn').disabled = true;
+                    document.getElementById('disconnectBtn').disabled = false;
+                    
+                    startUptime();
+                    startPingTest();
+                };
+                
+                ws.onmessage = function(event) {
+                    messageCount++;
+                    updateMessageCount();
+                    
+                    try {
+                        const data = JSON.parse(event.data);
+                        addMessage(data);
+                    } catch (e) {
+                        addSystemMessage(`Raw message: ${event.data}`);
+                    }
+                };
+                
+                ws.onclose = function(event) {
+                    updateStatus('disconnected', '🔴 Kết nối đã đóng');
+                    addSystemMessage(`Connection closed. Code: ${event.code}, Reason: ${event.reason || 'Unknown'}`);
+                    
+                    document.getElementById('connectBtn').disabled = false;
+                    document.getElementById('disconnectBtn').disabled = true;
+                    
+                    stopUptime();
+                    stopPingTest();
+                };
+                
+                ws.onerror = function(error) {
+                    updateStatus('disconnected', '🔴 Lỗi kết nối');
+                    addSystemMessage(`WebSocket error: ${error.message || 'Unknown error'}`);
+                    console.error('WebSocket error:', error);
+                };
+                
+            } catch (error) {
+                updateStatus('disconnected', '🔴 Không thể kết nối');
+                addSystemMessage(`Failed to create WebSocket: ${error.message}`);
+                console.error('Failed to create WebSocket:', error);
+            }
+        }
+
+        function disconnect() {
+            if (ws) {
+                ws.close(1000, 'User requested disconnect');
+            }
+        }
+
+        function updateStatus(status, message) {
+            const statusEl = document.getElementById('connectionStatus');
+            statusEl.className = `status ${status}`;
+            statusEl.textContent = message;
+        }
+
+        function addMessage(data) {
+            const messagesEl = document.getElementById('messages');
+            const messageEl = document.createElement('div');
+            
+            let messageType = 'notification';
+            if (data.Type === 'LowStockAlert') {
+                messageType = 'alert';
+            }
+            
+            messageEl.className = `message ${messageType}`;
+            messageEl.innerHTML = `
+                <div class="timestamp">${new Date().toLocaleTimeString()}</div>
+                <div class="message-content">
+                    <strong>${data.Type || 'Notification'}:</strong><br>
+                    ${data.Message || JSON.stringify(data)}
+                </div>
+            `;
+            
+            messagesEl.appendChild(messageEl);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function addSystemMessage(message) {
+            const messagesEl = document.getElementById('messages');
+            const messageEl = document.createElement('div');
+            
+            messageEl.className = 'message system';
+            messageEl.innerHTML = `
+                <div class="timestamp">${new Date().toLocaleTimeString()}</div>
+                <div class="message-content">${message}</div>
+            `;
+            
+            messagesEl.appendChild(messageEl);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function clearMessages() {
+            document.getElementById('messages').innerHTML = '';
+            messageCount = 0;
+            updateMessageCount();
+        }
+
+        function updateConnectionCount() {
+            document.getElementById('connectionCount').textContent = connectionCount;
+        }
+
+        function updateMessageCount() {
+            document.getElementById('messageCount').textContent = messageCount;
+        }
+
+        function startUptime() {
+            if (uptimeInterval) clearInterval(uptimeInterval);
+            
+            uptimeInterval = setInterval(() => {
+                if (connectTime) {
+                    const now = new Date();
+                    const diff = now - connectTime;
+                    const minutes = Math.floor(diff / 60000);
+                    const seconds = Math.floor((diff % 60000) / 1000);
+                    document.getElementById('uptime').textContent = 
+                        `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+                }
+            }, 1000);
+        }
+
+        function stopUptime() {
+            if (uptimeInterval) {
+                clearInterval(uptimeInterval);
+                uptimeInterval = null;
+            }
+            document.getElementById('uptime').textContent = '00:00';
+        }
+
+        function startPingTest() {
+            if (pingInterval) clearInterval(pingInterval);
+            
+            pingInterval = setInterval(() => {
+                if (ws && ws.readyState === WebSocket.OPEN) {
+                    const start = Date.now();
+                    ws.send(JSON.stringify({ type: 'ping', timestamp: start }));
+                    
+                    // Simple ping calculation (not real round-trip)
+                    setTimeout(() => {
+                        const latency = Date.now() - start;
+                        document.getElementById('latency').textContent = latency;
+                    }, 10);
+                }
+            }, 5000);
+        }
+
+        function stopPingTest() {
+            if (pingInterval) {
+                clearInterval(pingInterval);
+                pingInterval = null;
+            }
+            document.getElementById('latency').textContent = '-';
+        }
+
+        function testPing() {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                const start = Date.now();
+                ws.send(JSON.stringify({ type: 'ping', timestamp: start }));
+                addSystemMessage('Ping sent...');
+            } else {
+                addSystemMessage('WebSocket not connected');
+            }
+        }
+
+        // Test triggers
+        async function triggerOrderCreation() {
+            try {
+                const response = await fetch(`${API_BASE}/api/orders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        customerId: 1,
+                        shippingAddress: "Test Address - WebSocket Test",
+                        orderItems: [{ productId: 1, quantity: 1 }]
+                    })
+                });
+                
+                if (response.ok) {
+                    addSystemMessage('✅ Test order created - notification should arrive soon');
+                } else {
+                    addSystemMessage('❌ Failed to create test order');
+                }
+            } catch (error) {
+                addSystemMessage(`❌ Error creating test order: ${error.message}`);
+            }
+        }
+
+        async function triggerProductCreation() {
+            try {
+                const response = await fetch(`${API_BASE}/api/products`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: `Test Product ${Date.now()}`,
+                        description: "Sản phẩm test WebSocket",
+                        price: 99.99,
+                        stockQuantity: 5, // Low stock to trigger alert
+                        category: "Test",
+                        imageUrl: "/images/test.jpg"
+                    })
+                });
+                
+                if (response.ok) {
+                    addSystemMessage('✅ Test product created');
+                } else {
+                    addSystemMessage('❌ Failed to create test product');
+                }
+            } catch (error) {
+                addSystemMessage(`❌ Error creating test product: ${error.message}`);
+            }
+        }
+
+        async function triggerLowStockAlert() {
+            // Create a product with very low stock
+            try {
+                const response = await fetch(`${API_BASE}/api/products`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: `Low Stock Item ${Date.now()}`,
+                        description: "Sản phẩm test cảnh báo hết hàng",
+                        price: 199.99,
+                        stockQuantity: 2, // Very low stock
+                        category: "Test",
+                        imageUrl: "/images/test.jpg"
+                    })
+                });
+                
+                if (response.ok) {
+                    const product = await response.json();
+                    
+                    // Update to even lower stock to trigger alert
+                    await fetch(`${API_BASE}/api/products/${product.id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            stockQuantity: 1 // This should trigger low stock alert
+                        })
+                    });
+                    
+                    addSystemMessage('✅ Low stock alert should be triggered');
+                } else {
+                    addSystemMessage('❌ Failed to create test product for low stock alert');
+                }
+            } catch (error) {
+                addSystemMessage(`❌ Error triggering low stock alert: ${error.message}`);
+            }
+        }
+
+        async function triggerStatusUpdate() {
+            try {
+                // First get orders to find one to update
+                const ordersResponse = await fetch(`${API_BASE}/api/orders`);
+                if (ordersResponse.ok) {
+                    const orders = await ordersResponse.json();
+                    if (orders.length > 0) {
+                        const order = orders[0];
+                        const newStatus = order.status === 'Pending' ? 'Processing' : 'Shipped';
+                        
+                        const response = await fetch(`${API_BASE}/api/orders/${order.id}/status`, {
+                            method: 'PUT',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(newStatus)
+                        });
+                        
+                        if (response.ok) {
+                            addSystemMessage(`✅ Order #${order.id} status updated to ${newStatus}`);
+                        } else {
+                            addSystemMessage('❌ Failed to update order status');
+                        }
+                    } else {
+                        addSystemMessage('❌ No orders found to update');
+                    }
+                } else {
+                    addSystemMessage('❌ Failed to fetch orders');
+                }
+            } catch (error) {
+                addSystemMessage(`❌ Error updating order status: ${error.message}`);
+            }
+        }
+
+        // Auto-connect on page load
+        window.addEventListener('load', () => {
+            // Auto connect after 1 second
+            setTimeout(connect, 1000);
+        });
+    </script>
+</body>
+</html>
